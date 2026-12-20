@@ -1,0 +1,12 @@
+{
+  "name": "SubTrack — Subscription tracker",
+  "short_name": "SubTrack",
+  "description": "A calm, simple dashboard for tracking recurring subscriptions.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f7fb",
+  "theme_color": "#6d5dfc",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
