@@ -96,6 +96,7 @@ function friendlyAuthError(error) {
   const message = error?.message || "Something went wrong. Please try again.";
   if (message.toLowerCase().includes("invalid login credentials")) return "Email or password is incorrect.";
   if (message.toLowerCase().includes("user already registered")) return "An account with this email already exists. Try signing in.";
+  if (message.toLowerCase().includes("email rate limit exceeded")) return "Supabase has reached its email-sending limit. Wait before trying again, or configure custom SMTP in Supabase for more sign-ups.";
   return message;
 }
 

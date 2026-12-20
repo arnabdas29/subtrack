@@ -15,39 +15,58 @@
 </head>
 <body>
   <div class="auth-screen" id="authScreen">
-    <section class="auth-card" aria-labelledby="authTitle">
-      <a class="brand auth-brand" href="#" aria-label="SubTrack home">
-        <span class="brand-mark" aria-hidden="true">S</span>
-        <span>SubTrack</span>
-      </a>
-      <p class="eyebrow" id="authEyebrow">PRIVATE ACCOUNT</p>
-      <h1 id="authTitle">Sign in to SubTrack</h1>
-      <p class="auth-copy" id="authCopy">Your subscriptions are securely synced across your laptop and phone.</p>
-      <div class="setup-notice" id="setupNotice" hidden>
-        <strong>One-time setup needed</strong>
-        <p>Open <code>supabase-config.js</code> and add your Supabase project URL and publishable key, then reload this page.</p>
-      </div>
-      <form class="auth-form" id="authForm">
-        <label class="form-field" id="authNameField" hidden>
-          <span>Your name</span>
-          <input id="authName" type="text" autocomplete="name" placeholder="Arnab" maxlength="80" />
-        </label>
-        <label class="form-field">
-          <span>Email address</span>
-          <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required />
-        </label>
-        <label class="form-field">
-          <span>Password</span>
-          <input id="authPassword" type="password" autocomplete="current-password" placeholder="At least 6 characters" minlength="6" required />
-        </label>
-        <button class="button button-primary auth-submit" id="authSubmit" type="submit">Sign in</button>
-      </form>
-      <div class="auth-links">
-        <button class="text-button" id="authSwitch" type="button">Need an account? Sign up</button>
-        <button class="text-button" id="authReset" type="button">Forgot password?</button>
-      </div>
-      <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
-    </section>
+    <div class="auth-layout">
+      <aside class="auth-showcase" aria-label="SubTrack highlights">
+        <div class="showcase-glow showcase-glow-one"></div>
+        <div class="showcase-glow showcase-glow-two"></div>
+        <div class="showcase-label"><span class="showcase-label-dot"></span> SUBTRACK / PRIVATE MONEY OS</div>
+        <div class="showcase-copy">
+          <p class="showcase-eyebrow">A calmer way to stay on top of recurring bills</p>
+          <h2>Everything recurring.<br /><span>Nothing forgotten.</span></h2>
+          <p>See what is leaving your account, when it happens, and what is worth keeping — at a glance.</p>
+        </div>
+        <div class="showcase-preview">
+          <div class="preview-header"><span>MONTHLY OVERVIEW</span><span class="preview-menu">•••</span></div>
+          <div class="preview-total">₹0</div>
+          <div class="preview-subtitle">Your recurring spend, beautifully simple.</div>
+          <div class="preview-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="preview-footer"><span><b></b> Private by default</span><span>Ready when you are</span></div>
+        </div>
+      </aside>
+      <section class="auth-card" aria-labelledby="authTitle">
+        <a class="brand auth-brand" href="#" aria-label="SubTrack home">
+          <span class="brand-mark" aria-hidden="true">S</span>
+          <span>SubTrack</span>
+        </a>
+        <p class="eyebrow" id="authEyebrow">PRIVATE ACCOUNT</p>
+        <h1 id="authTitle">Sign in to SubTrack</h1>
+        <p class="auth-copy" id="authCopy">Your subscriptions are securely synced across your laptop and phone.</p>
+        <div class="setup-notice" id="setupNotice" hidden>
+          <strong>One-time setup needed</strong>
+          <p>Open <code>supabase-config.js</code> and add your Supabase project URL and publishable key, then reload this page.</p>
+        </div>
+        <form class="auth-form" id="authForm">
+          <label class="form-field" id="authNameField" hidden>
+            <span>Your name</span>
+            <input id="authName" type="text" autocomplete="name" placeholder="Arnab" maxlength="80" />
+          </label>
+          <label class="form-field">
+            <span>Email address</span>
+            <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required />
+          </label>
+          <label class="form-field">
+            <span>Password</span>
+            <input id="authPassword" type="password" autocomplete="current-password" placeholder="At least 6 characters" minlength="6" required />
+          </label>
+          <button class="button button-primary auth-submit" id="authSubmit" type="submit">Sign in</button>
+        </form>
+        <div class="auth-links">
+          <button class="text-button" id="authSwitch" type="button">Need an account? Sign up</button>
+          <button class="text-button" id="authReset" type="button">Forgot password?</button>
+        </div>
+        <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
+      </section>
+    </div>
   </div>
 
   <div class="app-shell" id="appShell" hidden>
