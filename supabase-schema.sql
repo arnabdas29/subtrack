@@ -48,3 +48,18 @@ using ((select auth.uid()) = user_id);
 
 create index if not exists subscriptions_user_id_next_date_idx
 on public.subscriptions (user_id, next_date);
+
+-- Enable live cross-device updates for the app.
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'subscriptions'
+  ) then
+    alter publication supabase_realtime add table public.subscriptions;
+  end if;
+end
+$$;

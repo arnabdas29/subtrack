@@ -11,6 +11,7 @@ let currentFilter = "all";
 let searchTerm = "";
 let authMode = "signin";
 let reminderColumnsAvailable = true;
+let realtimeChannel = null;
 
 function getSupabaseConfig() {
   return window.SUBTRACK_SUPABASE_CONFIG || {};
@@ -178,6 +179,10 @@ async function loadCloudSubscriptions() {
 async function handleSession(session) {
   currentUser = session?.user || null;
   if (!currentUser) {
+    if (realtimeChannel && supabaseClient) {
+      void supabaseClient.removeChannel(realtimeChannel);
+      realtimeChannel = null;
+    }
     subscriptions = [];
     setAuthenticatedView(false);
     return;
@@ -186,9 +191,41 @@ async function handleSession(session) {
     await loadCloudSubscriptions();
     setAuthenticatedView(true);
     render();
+    subscribeToLiveUpdates();
   } catch (error) {
     setAuthenticatedView(false);
     setAuthMessage(`Could not load your subscriptions: ${friendlyAuthError(error)}`, "error");
+  }
+}
+
+function subscribeToLiveUpdates() {
+  if (!supabaseClient || !currentUser) return;
+  if (realtimeChannel) void supabaseClient.removeChannel(realtimeChannel);
+  realtimeChannel = supabaseClient
+    .channel(`subtrack-subscriptions-${currentUser.id}`)
+    .on("postgres_changes", {
+      event: "*",
+      schema: "public",
+      table: "subscriptions",
+      filter: `user_id=eq.${currentUser.id}`
+    }, async () => {
+      try {
+        await loadCloudSubscriptions();
+        render();
+      } catch (error) {
+        console.warn("SubTrack live update could not refresh subscriptions.", error);
+      }
+    })
+    .subscribe();
+}
+
+async function refreshCloudData() {
+  if (!currentUser) return;
+  try {
+    await loadCloudSubscriptions();
+    render();
+  } catch (error) {
+    console.warn("SubTrack could not refresh subscriptions.", error);
   }
 }
 
@@ -531,6 +568,8 @@ async function init() {
   $("#notificationButton").addEventListener("click", requestNotificationPermission);
   $("#enableNotificationsButton").addEventListener("click", requestNotificationPermission);
   document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !$("#modalBackdrop").hidden) closeModal(); });
+  window.addEventListener("focus", () => { void refreshCloudData(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void refreshCloudData(); });
 
   const configError = getSupabaseConfigError();
   if (configError) {
