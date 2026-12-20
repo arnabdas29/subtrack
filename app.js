@@ -2,14 +2,7 @@ const STORAGE_KEY = "subtrack-subscriptions-v1";
 const THEME_KEY = "subtrack-theme-v1";
 const INR_MIGRATION_KEY = "subtrack-inr-migration-v1";
 
-const starterSubscriptions = [
-  { id: "netflix", name: "Netflix", price: 649, cycle: "monthly", nextDate: "2026-12-28", category: "Entertainment", notes: "Standard plan", active: true },
-  { id: "youtube", name: "YouTube Premium", price: 149, cycle: "monthly", nextDate: "2027-01-03", category: "Entertainment", notes: "Ad-free videos + Music", active: true },
-  { id: "spotify", name: "Spotify", price: 119, cycle: "monthly", nextDate: "2027-01-08", category: "Music", notes: "Individual plan", active: true },
-  { id: "icloud", name: "iCloud+", price: 99, cycle: "monthly", nextDate: "2027-01-14", category: "Cloud & storage", notes: "200 GB storage", active: true },
-  { id: "notion", name: "Notion", price: 800, cycle: "yearly", nextDate: "2027-02-02", category: "Productivity", notes: "Plus plan", active: true },
-  { id: "gym", name: "Local Gym", price: 2499, cycle: "monthly", nextDate: "2026-12-25", category: "Fitness", notes: "Membership", active: false }
-];
+const starterSubscriptions = [];
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
