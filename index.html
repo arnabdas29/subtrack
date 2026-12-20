@@ -14,7 +14,39 @@
   <title>SubTrack — Subscription tracker</title>
 </head>
 <body>
-  <div class="app-shell">
+  <div class="auth-screen" id="authScreen">
+    <section class="auth-card" aria-labelledby="authTitle">
+      <a class="brand auth-brand" href="#" aria-label="SubTrack home">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span>SubTrack</span>
+      </a>
+      <p class="eyebrow" id="authEyebrow">PRIVATE ACCOUNT</p>
+      <h1 id="authTitle">Sign in to SubTrack</h1>
+      <p class="auth-copy" id="authCopy">Your subscriptions are securely synced across your laptop and phone.</p>
+      <div class="setup-notice" id="setupNotice" hidden>
+        <strong>One-time setup needed</strong>
+        <p>Open <code>supabase-config.js</code> and add your Supabase project URL and publishable key, then reload this page.</p>
+      </div>
+      <form class="auth-form" id="authForm">
+        <label class="form-field">
+          <span>Email address</span>
+          <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required />
+        </label>
+        <label class="form-field">
+          <span>Password</span>
+          <input id="authPassword" type="password" autocomplete="current-password" placeholder="At least 6 characters" minlength="6" required />
+        </label>
+        <button class="button button-primary auth-submit" id="authSubmit" type="submit">Sign in</button>
+      </form>
+      <div class="auth-links">
+        <button class="text-button" id="authSwitch" type="button">Need an account? Sign up</button>
+        <button class="text-button" id="authReset" type="button">Forgot password?</button>
+      </div>
+      <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+
+  <div class="app-shell" id="appShell" hidden>
     <header class="topbar">
       <a class="brand" href="#top" aria-label="SubTrack home">
         <span class="brand-mark" aria-hidden="true">S</span>
@@ -25,6 +57,10 @@
         <button class="button button-primary button-small" id="addSubscriptionTop" type="button">
           <span aria-hidden="true">＋</span> Add subscription
         </button>
+        <div class="account-actions" id="accountActions">
+          <span class="user-email" id="userEmail"></span>
+          <button class="button button-ghost button-small" id="logoutButton" type="button">Log out</button>
+        </div>
       </div>
     </header>
 
@@ -41,12 +77,12 @@
       <section class="stats-grid" aria-label="Subscription summary">
         <article class="stat-card stat-card-dark">
           <div class="stat-label">Monthly spend <span class="info-dot" title="Monthly equivalent of every active subscription">i</span></div>
-          <div class="stat-value" id="monthlyTotal">$0.00</div>
+          <div class="stat-value" id="monthlyTotal">₹0</div>
           <div class="stat-foot" id="monthlyTrend">Your current recurring total</div>
         </article>
         <article class="stat-card">
           <div class="stat-label">Yearly spend</div>
-          <div class="stat-value" id="yearlyTotal">$0.00</div>
+          <div class="stat-value" id="yearlyTotal">₹0</div>
           <div class="stat-foot">Projected over 12 months</div>
         </article>
         <article class="stat-card">
@@ -105,7 +141,8 @@
     </main>
 
     <footer class="footer">
-      <span>SubTrack</span><span>•</span><span>Private by default. Your data stays on this device.</span>
+      <span>SubTrack</span><span>•</span><span>Private by default. Your data stays in your account.</span>
+      <span class="creator-credit">Created with <span class="creator-heart" aria-label="love">♥</span> by Arnab</span>
     </footer>
   </div>
 
@@ -174,6 +211,8 @@
     </section>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="supabase-config.js" defer></script>
   <script src="app.js" defer></script>
 </body>
 </html>

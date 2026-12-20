@@ -1,36 +1,149 @@
-const STORAGE_KEY = "subtrack-subscriptions-v1";
 const THEME_KEY = "subtrack-theme-v1";
-const INR_MIGRATION_KEY = "subtrack-inr-migration-v1";
-
-const starterSubscriptions = [];
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
-let subscriptions = loadSubscriptions();
+let supabaseClient = null;
+let currentUser = null;
+let subscriptions = [];
 let currentFilter = "all";
 let searchTerm = "";
+let authMode = "signin";
 
-function loadSubscriptions() {
+function getSupabaseConfig() {
+  return window.SUBTRACK_SUPABASE_CONFIG || {};
+}
+
+function isSupabaseConfigured() {
+  const config = getSupabaseConfig();
+  return Boolean(config.url && config.key && !config.url.includes("YOUR_") && !config.key.includes("YOUR_"));
+}
+
+function getRedirectUrl() {
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
+function setAuthMessage(message = "", type = "") {
+  const element = $("#authMessage");
+  element.textContent = message;
+  element.className = `auth-message ${type}`.trim();
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const isSignUp = mode === "signup";
+  $("#authEyebrow").textContent = isSignUp ? "CREATE YOUR ACCOUNT" : "PRIVATE ACCOUNT";
+  $("#authTitle").textContent = isSignUp ? "Create your SubTrack account" : "Sign in to SubTrack";
+  $("#authCopy").textContent = isSignUp
+    ? "Create an account to sync your subscriptions across your laptop and phone."
+    : "Your subscriptions are securely synced across your laptop and phone.";
+  $("#authSubmit").textContent = isSignUp ? "Create account" : "Sign in";
+  $("#authSwitch").textContent = isSignUp ? "Already have an account? Sign in" : "Need an account? Sign up";
+  $("#authReset").hidden = isSignUp;
+  $("#authPassword").autocomplete = isSignUp ? "new-password" : "current-password";
+  setAuthMessage();
+}
+
+function showSetupMode(message = "") {
+  $("#authForm").hidden = true;
+  $("#authSwitch").hidden = true;
+  $("#authReset").hidden = true;
+  $("#setupNotice").hidden = false;
+  $("#authEyebrow").textContent = "SETUP REQUIRED";
+  $("#authTitle").textContent = "Connect SubTrack first";
+  $("#authCopy").textContent = "The login screen is ready, but it needs your Supabase project settings.";
+  setAuthMessage(message, "error");
+}
+
+function setAuthenticatedView(isAuthenticated) {
+  $("#authScreen").hidden = isAuthenticated;
+  $("#appShell").hidden = !isAuthenticated;
+  $("#accountActions").hidden = !isAuthenticated;
+  if (isAuthenticated) $("#userEmail").textContent = currentUser?.email || "Signed in";
+}
+
+function friendlyAuthError(error) {
+  const message = error?.message || "Something went wrong. Please try again.";
+  if (message.toLowerCase().includes("invalid login credentials")) return "Email or password is incorrect.";
+  if (message.toLowerCase().includes("user already registered")) return "An account with this email already exists. Try signing in.";
+  return message;
+}
+
+async function handleAuthSubmit(event) {
+  event.preventDefault();
+  if (!supabaseClient) return;
+  const email = $("#authEmail").value.trim();
+  const password = $("#authPassword").value;
+  const button = $("#authSubmit");
+  button.disabled = true;
+  setAuthMessage(authMode === "signup" ? "Creating your account…" : "Signing you in…");
+
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return starterSubscriptions;
-    let parsed = JSON.parse(saved);
-    if (localStorage.getItem(INR_MIGRATION_KEY) !== "done") {
-      const oldSamplePrices = { netflix: 15.49, youtube: 13.99, spotify: 11.99, icloud: 2.99, notion: 96, gym: 29 };
-      const inrSamplePrices = { netflix: 649, youtube: 149, spotify: 119, icloud: 99, notion: 800, gym: 2499 };
-      parsed = parsed.map((item) => oldSamplePrices[item.id] === Number(item.price) ? { ...item, price: inrSamplePrices[item.id] } : item);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-      localStorage.setItem(INR_MIGRATION_KEY, "done");
+    const result = authMode === "signup"
+      ? await supabaseClient.auth.signUp({ email, password, options: { emailRedirectTo: getRedirectUrl() } })
+      : await supabaseClient.auth.signInWithPassword({ email, password });
+    if (result.error) throw result.error;
+    if (authMode === "signup" && !result.data.session) {
+      setAuthMessage("Account created. Check your email to confirm your account, then sign in.", "success");
+    } else {
+      setAuthMessage("Signed in successfully.", "success");
     }
-    return parsed;
   } catch (error) {
-    return starterSubscriptions;
+    setAuthMessage(friendlyAuthError(error), "error");
+  } finally {
+    button.disabled = false;
   }
 }
 
-function saveSubscriptions() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(subscriptions));
+async function resetPassword() {
+  if (!supabaseClient) return;
+  const email = $("#authEmail").value.trim();
+  if (!email) {
+    setAuthMessage("Enter your email address first, then choose Forgot password.", "error");
+    $("#authEmail").focus();
+    return;
+  }
+  const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: getRedirectUrl() });
+  setAuthMessage(error ? friendlyAuthError(error) : "Password reset instructions sent. Check your email.", error ? "error" : "success");
+}
+
+function mapDatabaseSubscription(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    price: Number(row.amount),
+    cycle: row.cycle,
+    nextDate: row.next_date,
+    category: row.category || "Other",
+    notes: row.notes || "",
+    active: row.active !== false
+  };
+}
+
+async function loadCloudSubscriptions() {
+  const { data, error } = await supabaseClient
+    .from("subscriptions")
+    .select("id, name, amount, cycle, next_date, category, notes, active")
+    .order("next_date", { ascending: true });
+  if (error) throw error;
+  subscriptions = (data || []).map(mapDatabaseSubscription);
+}
+
+async function handleSession(session) {
+  currentUser = session?.user || null;
+  if (!currentUser) {
+    subscriptions = [];
+    setAuthenticatedView(false);
+    return;
+  }
+  try {
+    await loadCloudSubscriptions();
+    setAuthenticatedView(true);
+    render();
+  } catch (error) {
+    setAuthenticatedView(false);
+    setAuthMessage(`Could not load your subscriptions: ${friendlyAuthError(error)}`, "error");
+  }
 }
 
 function formatMoney(amount) {
@@ -156,38 +269,49 @@ function closeModal() {
   document.body.style.overflow = "";
 }
 
-function saveFromForm(event) {
+async function saveFromForm(event) {
   event.preventDefault();
-  const id = $("#subscriptionId").value || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const entry = {
-    id,
+  if (!currentUser) return;
+  const id = $("#subscriptionId").value;
+  const payload = {
     name: $("#nameInput").value.trim(),
-    price: Number($("#priceInput").value),
+    amount: Number($("#priceInput").value),
     cycle: $("#cycleInput").value,
-    nextDate: $("#dateInput").value,
+    next_date: $("#dateInput").value,
     category: $("#categoryInput").value,
     notes: $("#notesInput").value.trim(),
     active: $("#activeInput").checked
   };
-  const existingIndex = subscriptions.findIndex((item) => item.id === id);
-  if (existingIndex >= 0) subscriptions[existingIndex] = entry;
-  else subscriptions.unshift(entry);
-  saveSubscriptions();
-  closeModal();
-  render();
+  try {
+    const query = id
+      ? supabaseClient.from("subscriptions").update(payload).eq("id", id).eq("user_id", currentUser.id).select().single()
+      : supabaseClient.from("subscriptions").insert({ ...payload, user_id: currentUser.id }).select().single();
+    const { error } = await query;
+    if (error) throw error;
+    closeModal();
+    await loadCloudSubscriptions();
+    render();
+  } catch (error) {
+    window.alert(`Could not save subscription: ${friendlyAuthError(error)}`);
+  }
 }
 
-function deleteSubscription(id) {
+async function deleteSubscription(id) {
   const item = subscriptions.find((subscription) => subscription.id === id);
   if (!item || !window.confirm(`Delete ${item.name}?`)) return;
-  subscriptions = subscriptions.filter((subscription) => subscription.id !== id);
-  saveSubscriptions();
-  closeModal();
-  render();
+  try {
+    const { error } = await supabaseClient.from("subscriptions").delete().eq("id", id).eq("user_id", currentUser.id);
+    if (error) throw error;
+    closeModal();
+    await loadCloudSubscriptions();
+    render();
+  } catch (error) {
+    window.alert(`Could not delete subscription: ${friendlyAuthError(error)}`);
+  }
 }
 
 function exportData() {
-  const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), subscriptions }, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), currency: "INR", subscriptions }, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -198,19 +322,30 @@ function exportData() {
 
 function importData(event) {
   const file = event.target.files[0];
-  if (!file) return;
+  if (!file || !currentUser) return;
   const reader = new FileReader();
-  reader.onload = () => {
+  reader.onload = async () => {
     try {
       const parsed = JSON.parse(reader.result);
       const imported = Array.isArray(parsed) ? parsed : parsed.subscriptions;
       if (!Array.isArray(imported)) throw new Error("Invalid format");
-      subscriptions = imported.map((item) => ({ ...item, id: item.id || `${Date.now()}-${Math.random()}` }));
-      saveSubscriptions();
+      const rows = imported.map((item) => ({
+        user_id: currentUser.id,
+        name: String(item.name || "Untitled subscription").trim(),
+        amount: Number(item.price ?? item.amount ?? 0),
+        cycle: item.cycle || "monthly",
+        next_date: item.nextDate || item.next_date || new Date().toISOString().slice(0, 10),
+        category: item.category || "Other",
+        notes: item.notes || "",
+        active: item.active !== false
+      }));
+      const { error } = await supabaseClient.from("subscriptions").insert(rows);
+      if (error) throw error;
+      await loadCloudSubscriptions();
       render();
-      window.alert(`Imported ${subscriptions.length} subscription${subscriptions.length === 1 ? "" : "s"}.`);
+      window.alert(`Imported ${rows.length} subscription${rows.length === 1 ? "" : "s"}.`);
     } catch (error) {
-      window.alert("That file could not be imported. Please use a SubTrack JSON backup.");
+      window.alert(`That file could not be imported: ${friendlyAuthError(error)}`);
     }
     event.target.value = "";
   };
@@ -223,12 +358,16 @@ function toggleTheme() {
   $("#themeToggle").textContent = isDark ? "☀" : "☾";
 }
 
-function init() {
+async function init() {
   if (localStorage.getItem(THEME_KEY) === "dark") {
     document.body.classList.add("dark");
     $("#themeToggle").textContent = "☀";
   }
-  render();
+
+  $("#authForm").addEventListener("submit", handleAuthSubmit);
+  $("#authSwitch").addEventListener("click", () => setAuthMode(authMode === "signin" ? "signup" : "signin"));
+  $("#authReset").addEventListener("click", resetPassword);
+  $("#logoutButton").addEventListener("click", async () => { await supabaseClient.auth.signOut(); });
   $("#addSubscriptionTop").addEventListener("click", () => openModal());
   $("#emptyAddButton").addEventListener("click", () => openModal());
   $("#closeModal").addEventListener("click", closeModal);
@@ -247,6 +386,26 @@ function init() {
   $("#importInput").addEventListener("change", importData);
   $("#themeToggle").addEventListener("click", toggleTheme);
   document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !$("#modalBackdrop").hidden) closeModal(); });
+
+  if (!isSupabaseConfigured()) {
+    showSetupMode();
+    return;
+  }
+  if (!window.supabase?.createClient) {
+    showSetupMode("The Supabase library could not load. Check your internet connection and reload.");
+    return;
+  }
+
+  const config = getSupabaseConfig();
+  supabaseClient = window.supabase.createClient(config.url, config.key);
+  const { data, error } = await supabaseClient.auth.getSession();
+  if (error) {
+    showSetupMode(friendlyAuthError(error));
+    return;
+  }
+  await handleSession(data.session);
+  supabaseClient.auth.onAuthStateChange((_event, session) => { void handleSession(session); });
+
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
