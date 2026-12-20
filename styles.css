@@ -180,7 +180,8 @@ h2 { margin: 0; font-size: 32px; line-height: 1; }
   .app-shell { padding: 0 16px; }
   .topbar { height: 68px; }
   .brand-group { display: grid; gap: 2px; }
-  .topbar-actions .icon-button { display: none; }
+  .topbar-actions #themeToggle { display: none; }
+  .topbar-actions .notification-button { display: grid; width: 36px; height: 36px; }
   .user-email { display: none; }
   .button-small { padding: 0 11px; }
   .hero-section { display: block; padding: 38px 0 27px; }
