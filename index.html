@@ -28,6 +28,10 @@
         <p>Open <code>supabase-config.js</code> and add your Supabase project URL and publishable key, then reload this page.</p>
       </div>
       <form class="auth-form" id="authForm">
+        <label class="form-field" id="authNameField" hidden>
+          <span>Your name</span>
+          <input id="authName" type="text" autocomplete="name" placeholder="Arnab" maxlength="80" />
+        </label>
         <label class="form-field">
           <span>Email address</span>
           <input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com" required />
@@ -48,10 +52,13 @@
 
   <div class="app-shell" id="appShell" hidden>
     <header class="topbar">
-      <a class="brand" href="#top" aria-label="SubTrack home">
-        <span class="brand-mark" aria-hidden="true">S</span>
-        <span>SubTrack</span>
-      </a>
+      <div class="brand-group">
+        <a class="brand" href="#top" aria-label="SubTrack home">
+          <span class="brand-mark" aria-hidden="true">S</span>
+          <span>SubTrack</span>
+        </a>
+        <span class="creator-credit">Created with <span class="creator-heart" aria-label="love">♥</span> by Arnab</span>
+      </div>
       <div class="topbar-actions">
         <button class="icon-button" id="themeToggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">☾</button>
         <button class="button button-primary button-small" id="addSubscriptionTop" type="button">
@@ -142,7 +149,6 @@
 
     <footer class="footer">
       <span>SubTrack</span><span>•</span><span>Private by default. Your data stays in your account.</span>
-      <span class="creator-credit">Created with <span class="creator-heart" aria-label="love">♥</span> by Arnab</span>
     </footer>
   </div>
 

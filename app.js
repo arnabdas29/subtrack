@@ -14,9 +14,24 @@ function getSupabaseConfig() {
   return window.SUBTRACK_SUPABASE_CONFIG || {};
 }
 
-function isSupabaseConfigured() {
+function getSupabaseConfigError() {
   const config = getSupabaseConfig();
-  return Boolean(config.url && config.key && !config.url.includes("YOUR_") && !config.key.includes("YOUR_"));
+  if (!config.url || !config.key || config.url.includes("YOUR_") || config.key.includes("YOUR_")) {
+    return "Add your Supabase Project URL and publishable key to supabase-config.js.";
+  }
+  try {
+    const parsedUrl = new URL(config.url);
+    if (parsedUrl.protocol !== "https:") return "Your Supabase Project URL must start with https://.";
+    if (parsedUrl.pathname.replace(/\/+$/, "") === "/rest/v1") {
+      return "Your Supabase URL includes /rest/v1. Use the Project URL ending in .supabase.co only.";
+    }
+    if (parsedUrl.pathname !== "/" && parsedUrl.pathname !== "") {
+      return "Use the Supabase Project URL ending in .supabase.co, without an extra path.";
+    }
+  } catch (error) {
+    return "Your Supabase Project URL is not valid. Copy the URL from Project Settings > API.";
+  }
+  return "";
 }
 
 function getRedirectUrl() {
@@ -32,6 +47,9 @@ function setAuthMessage(message = "", type = "") {
 function setAuthMode(mode) {
   authMode = mode;
   const isSignUp = mode === "signup";
+  $("#authNameField").hidden = !isSignUp;
+  $("#authName").required = isSignUp;
+  $("#authName").disabled = !isSignUp;
   $("#authEyebrow").textContent = isSignUp ? "CREATE YOUR ACCOUNT" : "PRIVATE ACCOUNT";
   $("#authTitle").textContent = isSignUp ? "Create your SubTrack account" : "Sign in to SubTrack";
   $("#authCopy").textContent = isSignUp
@@ -59,7 +77,19 @@ function setAuthenticatedView(isAuthenticated) {
   $("#authScreen").hidden = isAuthenticated;
   $("#appShell").hidden = !isAuthenticated;
   $("#accountActions").hidden = !isAuthenticated;
-  if (isAuthenticated) $("#userEmail").textContent = currentUser?.email || "Signed in";
+  if (isAuthenticated) {
+    const name = getUserDisplayName();
+    $("#userEmail").textContent = currentUser?.email || "Signed in";
+    $("#pageTitle").textContent = `Welcome, ${name}!`;
+  }
+}
+
+function getUserDisplayName() {
+  const metadata = currentUser?.user_metadata || {};
+  const savedName = metadata.full_name || metadata.name;
+  if (savedName && String(savedName).trim()) return String(savedName).trim();
+  const emailName = currentUser?.email?.split("@")[0];
+  return emailName || "there";
 }
 
 function friendlyAuthError(error) {
@@ -74,13 +104,14 @@ async function handleAuthSubmit(event) {
   if (!supabaseClient) return;
   const email = $("#authEmail").value.trim();
   const password = $("#authPassword").value;
+  const name = $("#authName").value.trim();
   const button = $("#authSubmit");
   button.disabled = true;
   setAuthMessage(authMode === "signup" ? "Creating your account…" : "Signing you in…");
 
   try {
     const result = authMode === "signup"
-      ? await supabaseClient.auth.signUp({ email, password, options: { emailRedirectTo: getRedirectUrl() } })
+      ? await supabaseClient.auth.signUp({ email, password, options: { emailRedirectTo: getRedirectUrl(), data: { full_name: name } } })
       : await supabaseClient.auth.signInWithPassword({ email, password });
     if (result.error) throw result.error;
     if (authMode === "signup" && !result.data.session) {
@@ -387,8 +418,9 @@ async function init() {
   $("#themeToggle").addEventListener("click", toggleTheme);
   document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !$("#modalBackdrop").hidden) closeModal(); });
 
-  if (!isSupabaseConfigured()) {
-    showSetupMode();
+  const configError = getSupabaseConfigError();
+  if (configError) {
+    showSetupMode(configError);
     return;
   }
   if (!window.supabase?.createClient) {

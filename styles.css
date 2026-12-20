@@ -48,6 +48,7 @@ body.dark {
 
 .app-shell { max-width: 1200px; margin: 0 auto; padding: 0 30px; }
 .topbar { height: 80px; display: flex; align-items: center; justify-content: space-between; }
+.brand-group { display: flex; align-items: center; gap: 15px; }
 .brand { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; color: var(--text); font-family: "Space Grotesk", sans-serif; font-size: 20px; font-weight: 700; letter-spacing: -.04em; }
 .brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; color: white; background: var(--purple); font-size: 18px; box-shadow: 0 7px 14px rgba(109, 93, 252, .25); }
 .topbar-actions, .section-actions, .form-actions, .form-actions-right { display: flex; align-items: center; gap: 10px; }
@@ -122,7 +123,7 @@ h2 { margin: 0; font-size: 32px; line-height: 1; }
 .tip-banner strong { display: block; font-size: 13px; }
 .tip-banner p { margin: 3px 0 0; font-size: 12px; }
 .footer { display: flex; align-items: center; gap: 9px; padding: 20px 0 30px; color: var(--muted); font-size: 11px; }
-.creator-credit { margin-left: auto; color: var(--text); font-family: "Space Grotesk", sans-serif; font-size: 12px; font-style: italic; font-weight: 600; letter-spacing: -.01em; }
+.creator-credit { color: var(--text); font-family: "Space Grotesk", sans-serif; font-size: 12px; font-style: italic; font-weight: 600; letter-spacing: -.01em; }
 .creator-heart { display: inline-block; margin: 0 2px; color: #f05a7b; font-size: 14px; font-style: normal; transform: translateY(1px); }
 
 .auth-screen { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); }
@@ -178,6 +179,7 @@ h2 { margin: 0; font-size: 32px; line-height: 1; }
 @media (max-width: 650px) {
   .app-shell { padding: 0 16px; }
   .topbar { height: 68px; }
+  .brand-group { display: grid; gap: 2px; }
   .topbar-actions .icon-button { display: none; }
   .user-email { display: none; }
   .button-small { padding: 0 11px; }
@@ -204,7 +206,6 @@ h2 { margin: 0; font-size: 32px; line-height: 1; }
   .row-actions { grid-column: 2 / 3; grid-row: 2; justify-self: end; }
   .tip-banner { margin: 40px 0; }
   .footer { flex-wrap: wrap; padding-bottom: 22px; }
-  .creator-credit { width: 100%; margin-left: 0; margin-top: 3px; }
   .modal-backdrop { align-items: end; padding: 0; }
   .modal { max-height: 92vh; padding: 22px 18px; border-radius: 22px 22px 0 0; }
   .form-grid { grid-template-columns: 1fr; gap: 14px; }
