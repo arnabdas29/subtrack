@@ -80,6 +80,7 @@
       </div>
       <div class="topbar-actions">
         <button class="icon-button" id="themeToggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">☾</button>
+        <button class="icon-button notification-button" id="notificationButton" type="button" aria-label="Enable payment reminders" title="Enable payment reminders">♢</button>
         <button class="button button-primary button-small" id="addSubscriptionTop" type="button">
           <span aria-hidden="true">＋</span> Add subscription
         </button>
@@ -121,6 +122,15 @@
           <div class="stat-value stat-value-date" id="nextPaymentDate">—</div>
           <div class="stat-foot" id="nextPaymentName">Nothing due soon</div>
         </article>
+      </section>
+
+      <section class="reminder-banner" id="reminderBanner" hidden aria-live="polite">
+        <div class="reminder-icon" aria-hidden="true">↗</div>
+        <div class="reminder-copy">
+          <strong id="reminderTitle">Upcoming payment</strong>
+          <p id="reminderText"></p>
+        </div>
+        <button class="button button-ghost button-small" id="enableNotificationsButton" type="button">Enable notifications</button>
       </section>
 
       <section class="content-section" aria-labelledby="subscriptionsHeading">
@@ -222,6 +232,11 @@
           <label class="switch-field form-field-wide">
             <span><strong>Active subscription</strong><small>Paused subscriptions are kept in your list but excluded from totals.</small></span>
             <input id="activeInput" name="active" type="checkbox" checked />
+            <span class="switch" aria-hidden="true"></span>
+          </label>
+          <label class="switch-field form-field-wide">
+            <span><strong>Payment reminder</strong><small>Notify me 2 days before this payment is due.</small></span>
+            <input id="reminderInput" name="reminderEnabled" type="checkbox" checked />
             <span class="switch" aria-hidden="true"></span>
           </label>
         </div>

@@ -1,4 +1,5 @@
 const THEME_KEY = "subtrack-theme-v1";
+const REMINDER_STORAGE_KEY = "subtrack-reminder-notices-v1";
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -9,6 +10,7 @@ let subscriptions = [];
 let currentFilter = "all";
 let searchTerm = "";
 let authMode = "signin";
+let reminderColumnsAvailable = true;
 
 function getSupabaseConfig() {
   return window.SUBTRACK_SUPABASE_CONFIG || {};
@@ -77,6 +79,7 @@ function setAuthenticatedView(isAuthenticated) {
   $("#authScreen").hidden = isAuthenticated;
   $("#appShell").hidden = !isAuthenticated;
   $("#accountActions").hidden = !isAuthenticated;
+  if (!isAuthenticated) $("#reminderBanner").hidden = true;
   if (isAuthenticated) {
     const name = getUserDisplayName();
     $("#userEmail").textContent = currentUser?.email || "Signed in";
@@ -148,15 +151,26 @@ function mapDatabaseSubscription(row) {
     nextDate: row.next_date,
     category: row.category || "Other",
     notes: row.notes || "",
-    active: row.active !== false
+    active: row.active !== false,
+    reminderEnabled: row.reminder_enabled !== false,
+    reminderDaysBefore: Number(row.reminder_days_before || 2)
   };
 }
 
 async function loadCloudSubscriptions() {
-  const { data, error } = await supabaseClient
+  let { data, error } = await supabaseClient
     .from("subscriptions")
-    .select("id, name, amount, cycle, next_date, category, notes, active")
+    .select("id, name, amount, cycle, next_date, category, notes, active, reminder_enabled, reminder_days_before")
     .order("next_date", { ascending: true });
+  if (error && /reminder_enabled|reminder_days_before|does not exist/i.test(error.message || "")) {
+    reminderColumnsAvailable = false;
+    ({ data, error } = await supabaseClient
+      .from("subscriptions")
+      .select("id, name, amount, cycle, next_date, category, notes, active")
+      .order("next_date", { ascending: true }));
+  } else if (!error) {
+    reminderColumnsAvailable = true;
+  }
   if (error) throw error;
   subscriptions = (data || []).map(mapDatabaseSubscription);
 }
@@ -199,6 +213,91 @@ function monthlyEquivalent(item) {
   if (item.cycle === "yearly") return Number(item.price) / 12;
   if (item.cycle === "weekly") return Number(item.price) * 52 / 12;
   return Number(item.price);
+}
+
+function daysUntilDue(dateString) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const due = parseDate(dateString);
+  const dueDay = new Date(due.getFullYear(), due.getMonth(), due.getDate());
+  return Math.round((dueDay - today) / 86400000);
+}
+
+function getDueReminders() {
+  return subscriptions
+    .filter((item) => item.active && item.reminderEnabled !== false && item.nextDate)
+    .map((item) => ({ ...item, daysUntil: daysUntilDue(item.nextDate) }))
+    .filter((item) => item.daysUntil >= 0 && item.daysUntil <= (item.reminderDaysBefore || 2))
+    .sort((a, b) => a.daysUntil - b.daysUntil);
+}
+
+function reminderTimingText(item) {
+  if (item.daysUntil === 0) return "due today";
+  if (item.daysUntil === 1) return "due tomorrow";
+  return `due in ${item.daysUntil} days`;
+}
+
+function updateNotificationButton(reminderCount = 0) {
+  const button = $("#notificationButton");
+  const supported = "Notification" in window;
+  const permission = supported ? Notification.permission : "unsupported";
+  button.disabled = !supported;
+  button.classList.toggle("has-reminders", reminderCount > 0);
+  button.textContent = reminderCount > 0 ? "♢" : "♢";
+  button.title = permission === "granted" ? "Payment notifications are enabled" : "Enable payment reminders";
+  button.setAttribute("aria-label", button.title);
+}
+
+function updateReminderBanner() {
+  const banner = $("#reminderBanner");
+  const reminders = getDueReminders();
+  updateNotificationButton(reminders.length);
+  if (!currentUser || reminders.length === 0) {
+    banner.hidden = true;
+    return reminders;
+  }
+  const first = reminders[0];
+  $("#reminderTitle").textContent = reminders.length === 1
+    ? `${first.name} is ${reminderTimingText(first)}`
+    : `${reminders.length} payments are coming up`;
+  $("#reminderText").textContent = reminders.length === 1
+    ? `${formatMoney(first.price)} ${first.cycle === "yearly" ? "yearly" : "monthly"}. Your reminder is set for 2 days before the due date.`
+    : `${reminders.map((item) => item.name).slice(0, 2).join(" and ")}${reminders.length > 2 ? " and more" : ""} have reminders within the next 2 days.`;
+  const enableButton = $("#enableNotificationsButton");
+  const permission = "Notification" in window ? Notification.permission : "unsupported";
+  enableButton.disabled = permission === "granted" || permission === "denied" || permission === "unsupported";
+  enableButton.textContent = permission === "granted" ? "Notifications on" : permission === "denied" ? "Notifications blocked" : "Enable notifications";
+  banner.hidden = false;
+  return reminders;
+}
+
+function notifyUpcomingReminders(reminders) {
+  if (!currentUser || !("Notification" in window) || Notification.permission !== "granted" || reminders.length === 0) return;
+  const storageKey = `${REMINDER_STORAGE_KEY}-${currentUser.id}`;
+  let sent = {};
+  try { sent = JSON.parse(localStorage.getItem(storageKey) || "{}"); } catch (error) { sent = {}; }
+  reminders.forEach((item) => {
+    const reminderKey = `${item.id}:${item.nextDate}`;
+    if (sent[reminderKey]) return;
+    new Notification(`Payment reminder: ${item.name}`, {
+      body: `${formatMoney(item.price)} is ${reminderTimingText(item)}.`,
+      icon: "./icon.svg",
+      tag: reminderKey
+    });
+    sent[reminderKey] = new Date().toISOString();
+  });
+  const entries = Object.entries(sent).slice(-100);
+  localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(entries)));
+}
+
+async function requestNotificationPermission() {
+  if (!("Notification" in window)) {
+    window.alert("Your browser does not support notifications. The reminder banner will still appear when you open SubTrack.");
+    return;
+  }
+  const permission = await Notification.requestPermission();
+  const reminders = updateReminderBanner();
+  if (permission === "granted") notifyUpcomingReminders(reminders);
 }
 
 function getInitials(name) {
@@ -275,6 +374,7 @@ function escapeHtml(value) {
 function render() {
   renderStats();
   renderSubscriptions();
+  updateReminderBanner();
 }
 
 function openModal(id = null) {
@@ -291,6 +391,7 @@ function openModal(id = null) {
   $("#categoryInput").value = item?.category || "Entertainment";
   $("#notesInput").value = item?.notes || "";
   $("#activeInput").checked = item ? item.active : true;
+  $("#reminderInput").checked = item ? item.reminderEnabled !== false : true;
   $("#modalBackdrop").hidden = false;
   document.body.style.overflow = "hidden";
   setTimeout(() => $("#nameInput").focus(), 30);
@@ -312,12 +413,17 @@ async function saveFromForm(event) {
     next_date: $("#dateInput").value,
     category: $("#categoryInput").value,
     notes: $("#notesInput").value.trim(),
-    active: $("#activeInput").checked
+    active: $("#activeInput").checked,
+    reminder_enabled: $("#reminderInput").checked,
+    reminder_days_before: 2
   };
+  const databasePayload = reminderColumnsAvailable
+    ? payload
+    : (({ reminder_enabled, reminder_days_before, ...legacyPayload }) => legacyPayload)(payload);
   try {
     const query = id
-      ? supabaseClient.from("subscriptions").update(payload).eq("id", id).eq("user_id", currentUser.id).select().single()
-      : supabaseClient.from("subscriptions").insert({ ...payload, user_id: currentUser.id }).select().single();
+      ? supabaseClient.from("subscriptions").update(databasePayload).eq("id", id).eq("user_id", currentUser.id).select().single()
+      : supabaseClient.from("subscriptions").insert({ ...databasePayload, user_id: currentUser.id }).select().single();
     const { error } = await query;
     if (error) throw error;
     closeModal();
@@ -369,9 +475,14 @@ function importData(event) {
         next_date: item.nextDate || item.next_date || new Date().toISOString().slice(0, 10),
         category: item.category || "Other",
         notes: item.notes || "",
-        active: item.active !== false
+        active: item.active !== false,
+        reminder_enabled: item.reminderEnabled !== false,
+        reminder_days_before: Number(item.reminderDaysBefore || 2)
       }));
-      const { error } = await supabaseClient.from("subscriptions").insert(rows);
+      const databaseRows = reminderColumnsAvailable
+        ? rows
+        : rows.map(({ reminder_enabled, reminder_days_before, ...legacyRow }) => legacyRow);
+      const { error } = await supabaseClient.from("subscriptions").insert(databaseRows);
       if (error) throw error;
       await loadCloudSubscriptions();
       render();
@@ -417,6 +528,8 @@ async function init() {
   $("#importButton").addEventListener("click", () => $("#importInput").click());
   $("#importInput").addEventListener("change", importData);
   $("#themeToggle").addEventListener("click", toggleTheme);
+  $("#notificationButton").addEventListener("click", requestNotificationPermission);
+  $("#enableNotificationsButton").addEventListener("click", requestNotificationPermission);
   document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !$("#modalBackdrop").hidden) closeModal(); });
 
   const configError = getSupabaseConfigError();
@@ -438,6 +551,8 @@ async function init() {
   }
   await handleSession(data.session);
   supabaseClient.auth.onAuthStateChange((_event, session) => { void handleSession(session); });
+
+  notifyUpcomingReminders(getDueReminders());
 
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});

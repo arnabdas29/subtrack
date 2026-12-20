@@ -8,6 +8,9 @@ SubTrack is a responsive, installable subscription tracker with INR pricing, ema
 - Supabase Postgres stores subscriptions in the cloud.
 - Row Level Security ensures each user can only read and edit their own rows.
 - Export and import operate on the signed-in user's cloud data.
+- Each subscription can trigger an in-app reminder and optional browser notification 2 days before payment.
+
+Browser notifications are checked when the signed-in app is open or reopened. For reminders while the app is completely closed, add a scheduled Supabase Edge Function/email or web-push service later.
 
 ## One-time Supabase setup
 

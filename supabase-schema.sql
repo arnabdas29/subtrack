@@ -11,8 +11,14 @@ create table if not exists public.subscriptions (
   category text not null default 'Other',
   notes text not null default '',
   active boolean not null default true,
+  reminder_enabled boolean not null default true,
+  reminder_days_before integer not null default 2 check (reminder_days_before between 0 and 30),
   created_at timestamptz not null default now()
 );
+
+-- These make the script safe to run against a subscriptions table created earlier.
+alter table public.subscriptions add column if not exists reminder_enabled boolean not null default true;
+alter table public.subscriptions add column if not exists reminder_days_before integer not null default 2;
 
 alter table public.subscriptions enable row level security;
 
